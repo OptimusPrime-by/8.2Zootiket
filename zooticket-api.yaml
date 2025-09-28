@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: ZooTicket Payment API
+  description: API для интеграции с системой оплаты билетов в зоопарк
+  version: 1.0.0
+  contact:
+    name: ZooTicket Team
+    email: dev@zooticket.ru
+
+servers:
+  - url: https://api.zooticket.ru/v1
+    description: Production server
+
+tags:
+  - name: Payments
+    description: Операции с платежами
+  - name: Webhooks
+    description: Webhook-уведомления от платежных провайдеров
+  - name: Admin
+    description: Административные функции
+
+paths:
+  /api/payments/create-session:
+    post:
+      tags: [Payments]
+      summary: Создание платежной сессии
+      description: Создает новую платежную сессию для оплаты билетов
+      operationId: createPaymentSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentSessionRequest'
+      responses:
+        '201':
+          description: Платежная сессия создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSessionResponse'
+        '400':
+          description: Неверный запрос
+        '422':
+          description: Ошибка валидации
+        '500':
+          description: Внутренняя ошибка сервера
+
+  /api/payments/status/{orderId}:
+    get:
+      tags: [Payments]
+      summary: Проверка статуса платежа
+      description: Возвращает текущий статус платежа по orderId
+      operationId: getPaymentStatus
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Статус платежа получен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentStatusResponse'
+        '404':
+          description: Платеж не найден
+        '500':
+          description: Внутренняя ошибка сервера
+
+components:
+  schemas:
+    CreatePaymentSessionRequest:
+      type: object
+      required:
+        - order_id
+        - amount
+        - currency
+        - ticket_details
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: float
+        currency:
+          type: string
+          enum: [RUB, USD, EUR]
+        ticket_details:
+          type: object
+          properties:
+            visit_date:
+              type: string
+              format: date
+            tickets:
+              type: array
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  quantity:
+                    type: integer
+
+    PaymentSessionResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+        payment_url:
+          type: string
+          format: uri
+        expires_at:
+          type: string
+          format: date-time
+
+    PaymentStatusResponse:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, succeeded, canceled, failed]
+        amount:
+          type: number
